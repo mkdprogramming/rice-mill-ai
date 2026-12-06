@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rice Mill AI — Demo UI</title>
+<style>
+:root{--bg:#f1f5f9;--card:#fff;--ink:#0f172a;--muted:#64748b;--accent:#2563eb;
+--ok:#16a34a;--warn:#d97706;--bad:#dc2626;--line:#e2e8f0}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;line-height:1.5}
+header{background:linear-gradient(135deg,#0f172a,#1e40af,#0ea5e9);color:#fff;padding:2.2rem 1rem 2rem}
+header .in{max-width:1000px;margin:0 auto}
+header h1{margin:0 0 .3rem;font-size:1.7rem;letter-spacing:-.02em}
+header p{margin:0;color:#dbeafe;max-width:640px}
+.pill{display:inline-block;margin-top:.9rem;padding:.25rem .8rem;border-radius:999px;
+background:rgba(255,255,255,.18);font-size:.82rem;font-weight:600}
+.pill.ok{background:#16a34a}.pill.warn{background:#d97706}
+main{max-width:1000px;margin:0 auto;padding:1.2rem 1rem 2.5rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1rem}
+.card{background:var(--card);border-radius:14px;box-shadow:0 1px 3px rgba(15,23,42,.08),0 4px 14px rgba(15,23,42,.05);
+padding:1.1rem 1.2rem;margin-bottom:1rem}
+.card h2{margin:0 0 .6rem;font-size:1.05rem}
+.card p.hint{color:var(--muted);font-size:.88rem;margin:.2rem 0 .8rem}
+label{display:block;font-size:.85rem;font-weight:600;margin:.55rem 0 .2rem}
+input,select,textarea{width:100%;padding:.55rem .65rem;border:1px solid var(--line);border-radius:9px;
+font:inherit;font-size:.92rem;background:#fff}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+button{background:var(--accent);color:#fff;border:0;border-radius:9px;padding:.6rem 1.1rem;
+font:inherit;font-weight:600;cursor:pointer;margin-top:.8rem;transition:background .15s,transform .1s}
+button:hover{background:#1d4ed8}button:active{transform:scale(.98)}
+button.ghost{background:#fff;color:var(--accent);border:1px solid var(--accent)}
+button.ghost:hover{background:#eff6ff}
+table{width:100%;border-collapse:collapse;font-size:.9rem;margin-top:.5rem}
+th,td{text-align:left;padding:.5rem .6rem;border-bottom:1px solid var(--line)}
+thead th{background:#f8fafc;color:var(--muted);font-size:.8rem;text-transform:uppercase;letter-spacing:.03em}
+tbody tr:nth-child(even){background:#f8fafc}
+pre{background:#0f172a;color:#e2e8f0;border-radius:10px;padding:.9rem;overflow:auto;
+font-size:.83rem;max-height:340px;margin:.6rem 0 0;white-space:pre-wrap;word-break:break-word}
+pre:empty{display:none}
+.stats{display:flex;flex-wrap:wrap;gap:.7rem;margin:.5rem 0}
+.stat{background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:.6rem .9rem;flex:1;min-width:120px}
+.stat b{display:block;font-size:1.25rem}.stat span{color:var(--muted);font-size:.8rem}
+.tag{display:inline-block;padding:.1rem .55rem;border-radius:999px;font-size:.78rem;font-weight:700}
+.tag.ok{background:#dcfce7;color:#166534}.tag.warn{background:#fef3c7;color:#92400e}.tag.bad{background:#fee2e2;color:#991b1b}
+.tag.info{background:#dbeafe;color:#1e40af}
+footer{text-align:center;color:var(--muted);font-size:.85rem;padding:1.5rem 1rem 2rem}
+.note{background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:.7rem .9rem;font-size:.88rem;color:#1e3a5f}
+</style>
+</head>
+<body>
+<header><div class="in">
+<h1>Rice Mill AI</h1>
+<p>Paddy intake, milling batches, yield & grade, stock and a moving-average forecast for a rice mill in Bangladesh.</p>
+<span id="health-pill" class="pill warn">Checking API…</span>
+</div></header>
+<main>
+<div class="card"><h2>Stock overview</h2>
+<p class="hint">GET <code>/stock</code> — paddy in stock, rice milled, and totals by variety.</p>
+<button class="ghost" onclick="loadStock()">Refresh stock</button>
+<div id="stock"></div></div>
+<div class="grid">
+<div class="card"><h2>Milling yield</h2>
+<p class="hint">GET <code>/yield</code> — yield % and grade per batch.</p>
+<button class="ghost" onclick="loadYield()">Refresh yield</button>
+<div id="yield"></div></div>
+<div class="card"><h2>Forecast</h2>
+<p class="hint">GET <code>/forecast</code> — moving-average yield &amp; price forecast.</p>
+<button class="ghost" onclick="loadForecast()">Refresh forecast</button>
+<pre id="forecast-out"></pre></div>
+</div>
+</main>
+<footer>Built by Md Muktadir Rahman — AI Software Engineer | DevOps<br>
+Demo UI talks only to this service's own API endpoints. Open <a href="/docs">/docs</a> for the full API.</footer>
+<script>
+async function api(path, opts){
+  const r = await fetch(path, opts);
+  const t = await r.text();
+  let d; try { d = JSON.parse(t); } catch(e) { d = t; }
+  return {status: r.status, data: d};
+}
+function show(id, obj){
+  document.getElementById(id).textContent =
+    (typeof obj === 'string') ? obj : JSON.stringify(obj, null, 2);
+}
+function esc(v){ return String(v == null ? '' : v).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+async function loadHealth(){
+  const pill = document.getElementById('health-pill');
+  try {
+    const r = await api('/health');
+    if (r.status === 200) { pill.textContent = '● API online'; pill.className = 'pill ok'; }
+    else { pill.textContent = '● API status ' + r.status; pill.className = 'pill warn'; }
+  } catch(e) { pill.textContent = '● API unreachable — start the server'; pill.className = 'pill warn'; }
+}
+loadHealth();
+async function loadStock(){
+  const r = await api('/stock');
+  const el = document.getElementById('stock');
+  if (!r.data) { el.innerHTML = '<p class="hint">Could not load stock.</p>'; return; }
+  const d = r.data;
+  let byVar = '';
+  if (d.by_variety) {
+    byVar = '<table><thead><tr><th>Variety</th><th>Total kg</th><th>Lots</th></tr></thead><tbody>' +
+      Object.entries(d.by_variety).map(([v, x]) => '<tr><td><b>'+esc(v)+'</b></td><td>'+esc(x.total_kg)+'</td><td>'+esc(x.lots)+'</td></tr>').join('') +
+      '</tbody></table>';
+  }
+  el.innerHTML = '<div class="stats">' +
+    '<div class="stat"><b>'+esc(d.total_paddy_kg)+'</b><span>Total paddy (kg)</span></div>' +
+    '<div class="stat"><b>'+esc(d.paddy_in_stock_kg)+'</b><span>Paddy in stock (kg)</span></div>' +
+    '<div class="stat"><b>'+esc(d.total_rice_output_kg)+'</b><span>Rice output (kg)</span></div>' +
+    '<div class="stat"><b>'+esc(d.total_milled_input_kg)+'</b><span>Milled input (kg)</span></div></div>' + byVar;
+}
+async function loadYield(){
+  const r = await api('/yield');
+  const el = document.getElementById('yield');
+  if (!Array.isArray(r.data) || !r.data.length) { el.innerHTML = '<p class="hint">No batches yet.</p>'; return; }
+  el.innerHTML = '<table><thead><tr><th>Batch</th><th>Input (kg)</th><th>Output (kg)</th><th>Yield</th><th>Grade</th></tr></thead><tbody>' +
+    r.data.map(y => '<tr><td>'+esc(y.batch_id)+'</td><td>'+esc(y.input_kg)+'</td><td>'+esc(y.output_kg)+'</td><td>'+esc(y.yield_pct)+'%</td><td><span class="tag '+(y.grade === 'premium' ? 'ok' : y.grade === 'standard' ? 'info' : 'warn')+'">'+esc(y.grade)+'</span></td></tr>').join('') +
+    '</tbody></table>';
+}
+async function loadForecast(){
+  const r = await api('/forecast');
+  show('forecast-out', r.data);
+}
+loadStock(); loadYield(); loadForecast();
+</script>
+</body>
+</html>
