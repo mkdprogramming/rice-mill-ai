@@ -38,7 +38,7 @@ class BatchCreate(BaseModel):
 
 
 def db_path() -> str:
-    return os.environ.get("DB_PATH", "app.db")
+    return os.environ.get("DB_PATH", "/tmp/app.db")
 
 
 def connect() -> sqlite3.Connection:
